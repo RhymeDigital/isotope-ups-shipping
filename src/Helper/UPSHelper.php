@@ -62,6 +62,7 @@ use Rhymedigital\IsotopeUpsShipping\Event\PreVoidShipmentEvent;
 use Rhymedigital\IsotopeUpsShipping\Event\ValidateProductCollectionRateEvent;
 use Rhymedigital\IsotopeUpsShipping\Event\ValidateProductCollectionShipmentEvent;
 use Rhymedigital\IsotopeUpsShipping\Session\ApiResponseCache;
+use Rhymedigital\IsotopeUpsShipping\Validator\UpsAddressValidator;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 
 class UPSHelper
@@ -78,12 +79,19 @@ class UPSHelper
     private ApiResponseCache $apiResponseCache;
 
     /**
+     * @var UpsAddressValidator
+     */
+    private UpsAddressValidator $addressValidator;
+
+    /**
      * @param EventDispatcherInterface $eventDispatcher
      * @param ApiResponseCache         $apiResponseCache
+     * @param UpsAddressValidator      $addressValidator
      */
-    public function __construct(EventDispatcherInterface $eventDispatcher, ApiResponseCache $apiResponseCache) {
+    public function __construct(EventDispatcherInterface $eventDispatcher, ApiResponseCache $apiResponseCache, UpsAddressValidator $addressValidator) {
         $this->eventDispatcher = $eventDispatcher;
         $this->apiResponseCache = $apiResponseCache;
+        $this->addressValidator = $addressValidator;
     }
 
     /**
@@ -658,7 +666,7 @@ class UPSHelper
         $address->setAddressLines($addressLines);
         $address->setCity($this->truncate($objItem->city, 30));
         $address->setStateProvinceCode(\count($subdivision) > 1 ? $this->truncate($subdivision[1], 5) : '');
-        $address->setPostalCode($this->truncate($objItem->postal, 9));
+        $address->setPostalCode($this->addressValidator->normalizePostalCode((string)$objItem->postal, (string)$objItem->country));
         $address->setCountryCode(\strtoupper($this->truncate($objItem->country, 2)));
 
         return $address;
@@ -740,7 +748,7 @@ class UPSHelper
     private function buildPhone($number, $extension = ''): Phone
     {
         $phone = new Phone();
-        $phone->setNumber($this->truncate($number, 15));
+        $phone->setNumber($this->addressValidator->normalizePhone((string)$number));
         $phone->setExtension($this->truncate($extension, 4));
         return $phone;
     }
