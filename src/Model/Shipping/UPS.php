@@ -13,11 +13,13 @@ namespace Rhymedigital\IsotopeUpsShipping\Model\Shipping;
 
 use Contao\System;
 use Exception;
+use Isotope\Interfaces\IsotopeOrderableCollection;
 use Isotope\Interfaces\IsotopeProductCollection;
 use Isotope\Isotope;
 use Isotope\Model\Shipping as Iso_Shipping;
 use Rhymedigital\IsotopeUpsShipping\Helper\UPSHelper;
 use Rhymedigital\IsotopeUpsShipping\Interfaces\UPSShipping;
+use Rhymedigital\IsotopeUpsShipping\Validator\UpsAddressValidator;
 
 class UPS extends Iso_Shipping implements UPSShipping
 {
@@ -31,7 +33,18 @@ class UPS extends Iso_Shipping implements UPSShipping
     public function isAvailable()
     {
         try {
-            if (parent::isAvailable() && $this->getLiveRateQuote()) {
+            if (!parent::isAvailable()) {
+                return false;
+            }
+
+            // The destination can't be rated until the customer fixes the postal code/phone number.
+            // Stay selectable so that choosing this method sends the customer back to the address
+            // form with the field errors instead of silently hiding the method.
+            if ([] !== $this->getDestinationErrors(Isotope::getCart())) {
+                return true;
+            }
+
+            if ($this->getLiveRateQuote()) {
                 return true;
             }
         }
@@ -79,6 +92,11 @@ class UPS extends Iso_Shipping implements UPSShipping
     {
         $collection = $collection ?? Isotope::getCart();
 
+        // Don't ask UPS to rate something it is going to reject
+        if ([] !== $this->getDestinationErrors($collection)) {
+            return null;
+        }
+
         /** @var UPSHelper $helper */
         if (($helper = System::getContainer()->get('rhyme.isotope.ups_shipping.ups_helper')) !== null) {
             return $helper->getRateAmountForService(
@@ -88,6 +106,23 @@ class UPS extends Iso_Shipping implements UPSShipping
         }
 
         return 0.0;
+    }
+
+    /**
+     * Postal code/phone number problems that would make UPS reject the rate request.
+     * Only ever reports something for the UPS U.S.A./Canada services.
+     *
+     * @return array<string, string> Error message per field name
+     */
+    private function getDestinationErrors(?IsotopeProductCollection $collection): array
+    {
+        if (!$collection instanceof IsotopeOrderableCollection
+            || null === ($address = $collection->getShippingAddress() ?? $collection->getBillingAddress())
+        ) {
+            return [];
+        }
+
+        return System::getContainer()->get(UpsAddressValidator::class)->getAddressErrors($address, $this);
     }
 
     /**

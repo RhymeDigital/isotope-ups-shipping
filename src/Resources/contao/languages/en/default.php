@@ -47,6 +47,10 @@ namespace {
     $lang['ERR']['upsShipmentPurchase']      = 'UPS shipment purchasing error.%s';
     $lang['ERR']['upsBeShipmentChildRecord'] = 'There was a problem generating the UPS shipment information.';
     $lang['ERR']['upsBeShipmentVoid']        = 'There was a problem voiding the UPS shipment.%s';
+    $lang['ERR']['upsPostalUs']              = 'UPS requires a valid U.S. ZIP code with either 5 or 9 digits.';
+    $lang['ERR']['upsPostalCa']              = 'UPS requires a valid Canadian postal code (for example A1A 1A1).';
+    $lang['ERR']['upsPhone']                 = 'UPS requires a phone number with at least 10 digits, including the area code.';
+    $lang['ERR']['upsPhoneRequired']         = 'A phone number is required for the selected UPS shipping method.';
 
     /**
      * Reference
